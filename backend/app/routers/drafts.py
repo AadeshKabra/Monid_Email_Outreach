@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlmodel import Session, col, select
 
 from app.db import get_session
-from app.models import Draft, Person, utcnow
+from app.models import Draft, Person, SentEmail, utcnow
 from app.schemas import DraftCreate, DraftOut, DraftUpdate, ProfileIn, ProfileOut
 from app.services import drafter
 from app.services.llm import LLMUnavailableError
@@ -12,7 +12,7 @@ from app.services.llm import LLMUnavailableError
 router = APIRouter(tags=["drafts"])
 
 
-def _out(d: Draft, p: Person) -> DraftOut:
+def draft_out(d: Draft, p: Person, sent: SentEmail | None = None) -> DraftOut:
     compose = None
     if d.channel == "email" and p.email:
         compose = "https://mail.google.com/mail/?" + urlencode(
@@ -20,7 +20,22 @@ def _out(d: Draft, p: Person) -> DraftOut:
     return DraftOut(
         **d.model_dump(), char_count=len(d.body), compose_url=compose,
         linkedin_url=p.linkedin_url if d.channel == "linkedin" else None,
+        sent_at=sent.sent_at if sent else None,
+        sent_to=sent.to_email if sent else None,
+        gmail_thread_id=sent.gmail_thread_id if sent else None,
     )
+
+
+def _sent_for(s: Session, draft_ids: list[str]) -> dict[str, SentEmail]:
+    if not draft_ids:
+        return {}
+    rows = s.exec(select(SentEmail).where(col(SentEmail.draft_id).in_(draft_ids))
+                  .order_by(col(SentEmail.sent_at))).all()
+    return {r.draft_id: r for r in rows}  # latest send wins
+
+
+def _out(d: Draft, p: Person, s: Session | None = None) -> DraftOut:
+    return draft_out(d, p, _sent_for(s, [d.id]).get(d.id) if s else None)
 
 
 def _person_or_404(s: Session, person_id: str) -> Person:
@@ -76,7 +91,9 @@ def list_drafts(person_id: str, channel: str | None = None, s: Session = Depends
     q = select(Draft).where(Draft.person_id == person_id)
     if channel:
         q = q.where(Draft.channel == channel)
-    return [_out(d, p) for d in s.exec(q.order_by(col(Draft.created_at).desc())).all()]
+    drafts = s.exec(q.order_by(col(Draft.created_at).desc())).all()
+    sent = _sent_for(s, [d.id for d in drafts])
+    return [draft_out(d, p, sent.get(d.id)) for d in drafts]
 
 
 @router.patch("/drafts/{draft_id}", response_model=DraftOut)
@@ -88,11 +105,14 @@ def update_draft(draft_id: str, body: DraftUpdate, s: Session = Depends(get_sess
         d.subject = body.subject
     if body.body is not None:
         d.body = body.body
+    if _sent_for(s, [d.id]):
+        raise HTTPException(409, detail={"code": "already_sent",
+                                         "message": "This version was already sent; regenerate to write a new one."})
     d.edited, d.updated_at = True, utcnow()
     s.add(d)
     s.commit()
     s.refresh(d)
-    return _out(d, s.get(Person, d.person_id))
+    return _out(d, s.get(Person, d.person_id), s)
 
 
 @router.delete("/drafts/{draft_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -100,5 +120,8 @@ def delete_draft(draft_id: str, s: Session = Depends(get_session)):
     d = s.get(Draft, draft_id)
     if not d:
         raise HTTPException(404, "Draft not found")
+    if _sent_for(s, [d.id]):
+        raise HTTPException(409, detail={"code": "already_sent",
+                                         "message": "Sent versions are kept as a record and can't be deleted."})
     s.delete(d)
     s.commit()

@@ -87,6 +87,31 @@ class Draft(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class GmailAccount(SQLModel, table=True):
+    """The one connected Gmail account (id is always 1). Holds OAuth tokens: keep the DB private."""
+    id: int = Field(default=1, primary_key=True)
+    email: Optional[str] = None
+    refresh_token: str
+    access_token: Optional[str] = None
+    expires_at: float = 0.0  # unix seconds
+    scope: str = ""
+    connected_at: datetime = Field(default_factory=utcnow)
+
+
+class SentEmail(SQLModel, table=True):
+    """Audit log of every email the app sent through Gmail (a snapshot of exactly what went out)."""
+    id: str = Field(default_factory=new_id, primary_key=True)
+    draft_id: Optional[str] = Field(default=None, foreign_key="draft.id", index=True)
+    person_id: str = Field(foreign_key="person.id", index=True)
+    from_email: Optional[str] = None
+    to_email: str
+    subject: str
+    body: str
+    gmail_message_id: str
+    gmail_thread_id: Optional[str] = None
+    sent_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 class UsageEvent(SQLModel, table=True):
     """One row per Monid call this app makes; used to track the free daily quota."""
     id: Optional[int] = Field(default=None, primary_key=True)

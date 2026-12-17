@@ -2,6 +2,7 @@ import { Check, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBlocker } from "react-router";
 import { useProfile, useSaveProfile } from "@/api/hooks";
+import { GmailCard } from "@/components/GmailCard";
 import { Alert, Badge, Button, Card, Spinner, Textarea } from "@/components/ui";
 
 const TIPS = [
@@ -54,6 +55,8 @@ export function ProfilePage() {
           </Button>
         </div>
       </div>
+
+      <GmailCard />
 
       {save.error && <Alert title="Couldn't save">{save.error.message}</Alert>}
 

@@ -8,8 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import Settings, get_settings
 from app.db import init_db, make_engine
 from app.jobs import JobRunner, PeopleSource
-from app.routers import drafts, people, searches, system
+from app.routers import drafts, gmail, people, searches, system
 from app.services.drafter import LLMCall
+from app.services.gmail import GoogleClient
 from app.services.llm import _claude_code as claude_code_call
 from app.services.monid_client import MonidClient
 
@@ -17,8 +18,8 @@ log = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None, source: PeopleSource | None = None,
-               llm: LLMCall | None = None) -> FastAPI:
-    """App factory. Tests pass their own settings (temp DB), a fake people source and a fake LLM."""
+               llm: LLMCall | None = None, google: GoogleClient | None = None) -> FastAPI:
+    """App factory. Tests pass their own settings (temp DB) and fakes for Monid, the LLM and Google."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -35,10 +36,16 @@ def create_app(settings: Settings | None = None, source: PeopleSource | None = N
             log.warning("Marked %d unfinished jobs from a previous run as failed", n)
         app.state.settings, app.state.engine, app.state.runner = settings, engine, runner
         app.state.llm = llm or claude_code_call
+        g = google
+        if g is None and settings.google_client_id and settings.google_client_secret:
+            g = GoogleClient(settings.google_client_id, settings.google_client_secret, settings.google_redirect_uri)
+        app.state.google, app.state.oauth_pending = g, {}
         try:
             yield
         finally:
             await runner.shutdown()
+            if g is not None and google is None:
+                g.close()
             if client:
                 await client.aclose()
             engine.dispose()
@@ -54,6 +61,7 @@ def create_app(settings: Settings | None = None, source: PeopleSource | None = N
     app.include_router(searches.router)
     app.include_router(people.router)
     app.include_router(drafts.router)
+    app.include_router(gmail.router)
     return app
 
 

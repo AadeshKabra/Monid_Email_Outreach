@@ -128,6 +128,20 @@ class DraftOut(BaseModel):
     char_count: int
     compose_url: Optional[str] = None  # Gmail compose link (email drafts with a known address)
     linkedin_url: Optional[str] = None  # where to paste a LinkedIn note
+    # Set once this draft was sent through the Gmail API
+    sent_at: Optional[datetime] = None
+    sent_to: Optional[str] = None
+    gmail_thread_id: Optional[str] = None
+
+
+class GmailStatus(BaseModel):
+    configured: bool  # GOOGLE_CLIENT_ID/SECRET present in .env
+    connected: bool
+    email: Optional[str] = None
+    connected_at: Optional[datetime] = None
+    sent_today: int = 0
+    daily_limit: int
+    redirect_uri: str
 
 
 class ProfileOut(BaseModel):

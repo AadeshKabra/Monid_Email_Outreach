@@ -13,6 +13,10 @@ export type Draft = S["DraftOut"];
 export type DraftCreate = S["DraftCreate"];
 export type SearchCreate = S["SearchCreate"];
 export type Profile = S["ProfileOut"];
+export type GmailStatus = S["GmailStatus"];
+
+/** Full-page navigation (not fetch): the backend redirects the browser on to Google's consent screen. */
+export const GMAIL_CONNECT_URL = "/api/auth/google/start";
 
 /** /usage is a free-form dict on the backend, so it is typed by hand here. */
 export interface ToolUsage {

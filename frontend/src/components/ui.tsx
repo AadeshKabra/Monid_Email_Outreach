@@ -1,7 +1,7 @@
 /** Small owned UI kit (shadcn-style: Tailwind + cva, no external component library). */
 import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes,
+import { forwardRef, useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes,
   type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
@@ -100,6 +100,29 @@ export function Alert({ tone = "red", title, children, action }: {
         {children && <div className="mt-0.5 opacity-90">{children}</div>}
       </div>
       {action}
+    </div>
+  );
+}
+
+/** Minimal modal dialog: Escape and backdrop click close it. */
+export function Dialog({ open, onClose, title, children, footer }: {
+  open: boolean; onClose: () => void; title: string; children: ReactNode; footer: ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 p-4" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-xl bg-white shadow-xl">
+        <h2 className="border-b border-zinc-100 px-5 py-3 font-semibold">{title}</h2>
+        <div className="px-5 py-4">{children}</div>
+        <div className="flex justify-end gap-2 border-t border-zinc-100 px-5 py-3">{footer}</div>
+      </div>
     </div>
   );
 }

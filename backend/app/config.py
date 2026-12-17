@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     claude_code_effort: str = "medium"
     claude_code_timeout: float = 180.0
     profile_path: Path = BACKEND_DIR / "profile.md"
+
+    # Gmail sending (Google Cloud OAuth client of type "Web application"; see README).
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+    gmail_daily_send_limit: int = 40  # self-imposed cap to protect your account's reputation
     frontend_origin: str = "http://localhost:5173"
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'data' / 'app.db').as_posix()}"
 

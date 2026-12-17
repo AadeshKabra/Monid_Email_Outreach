@@ -9,6 +9,7 @@ export const keys = {
   search: (id: string) => ["search", id] as const,
   person: (id: string) => ["person", id] as const,
   drafts: (personId: string) => ["drafts", personId] as const,
+  gmail: ["gmail"] as const,
 };
 
 const isActive = (status: string) => status === "queued" || status === "running";
@@ -30,6 +31,31 @@ export function useSaveProfile() {
   return useMutation({
     mutationFn: async (text: string) => unwrap(await api.PUT("/profile", { body: { text } })),
     onSuccess: (p) => qc.setQueryData(keys.profile, p),
+  });
+}
+
+export function useGmailStatus() {
+  return useQuery({ queryKey: keys.gmail, queryFn: async () => unwrap(await api.GET("/gmail/status")) });
+}
+
+export function useDisconnectGmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/gmail/disconnect")),
+    onSuccess: (st) => qc.setQueryData(keys.gmail, st),
+  });
+}
+
+export function useSendDraft(personId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (draftId: string) =>
+      unwrap(await api.POST("/drafts/{draft_id}/send", { params: { path: { draft_id: draftId } } })),
+    onSettled: () => {
+      for (const key of [keys.drafts(personId), keys.person(personId), keys.gmail, ["people"], ["people-stats"], ["search"]]) {
+        qc.invalidateQueries({ queryKey: key });
+      }
+    },
   });
 }
 
