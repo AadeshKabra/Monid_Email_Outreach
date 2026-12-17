@@ -20,3 +20,6 @@ dist/
 
 # local tool settings
 .claude/settings.local.json
+
+# Google OAuth client secrets downloaded from Cloud Console
+client_secret*.json
