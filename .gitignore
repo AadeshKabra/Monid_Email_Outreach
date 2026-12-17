@@ -1,0 +1,22 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# data
+*.db
+*.sqlite3
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# local tool settings
+.claude/settings.local.json
